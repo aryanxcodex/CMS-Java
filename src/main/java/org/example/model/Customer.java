@@ -12,6 +12,12 @@ public class Customer {
     public Customer() {
     }
 
+    public Customer(String password, String email, BigDecimal credit) {
+        this.password = password;
+        this.email = email;
+        this.credit = credit;
+    }
+
     public Customer(long customerId, String password, String email, BigDecimal credit) {
         this.customerId = customerId;
         this.password = password;

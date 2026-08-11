@@ -349,13 +349,6 @@ public class ConsoleUI {
 
     private void handleRegisterCustomer() {
         System.out.println("\n--- NEW CUSTOMER REGISTRATION ---");
-        System.out.print("Enter Customer ID (Number): ");
-        Long customerId = parseLong(scanner.nextLine());
-        if (customerId == null) {
-            System.out.println("[ERROR] Customer ID must be a valid number.");
-            return;
-        }
-
         System.out.print("Enter Email: ");
         String email = scanner.nextLine().trim();
 
@@ -371,9 +364,10 @@ public class ConsoleUI {
         }
 
         try {
-            Customer newCustomer = new Customer(customerId, password, email, credit);
-            customerService.createCustomer(newCustomer);
-            System.out.println("\n[SUCCESS] Customer registered successfully with ID: " + customerId);
+            Customer newCustomer = new Customer(password, email, credit);
+            Customer savedCustomer = customerService.createCustomer(newCustomer);
+            System.out.println("\n[SUCCESS] Customer registered successfully with ID: "
+                    + savedCustomer.getCustomerId());
         } catch (BusinessException e) {
             System.out.println("\n[REGISTRATION FAILED] " + e.getMessage());
         }

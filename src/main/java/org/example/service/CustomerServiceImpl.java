@@ -21,12 +21,6 @@ public class CustomerServiceImpl implements CustomerService {
         if (customer == null) {
             throw new ValidationException("Customer cannot be null.");
         }
-        if (customer.getCustomerId() <= 0) {
-            throw new ValidationException("Customer ID must be a positive number.");
-        }
-        if (customerRepository.existsById(customer.getCustomerId())) {
-            throw new ValidationException("Customer ID " + customer.getCustomerId() + " already exists.");
-        }
         if (customer.getEmail() == null || customer.getEmail().trim().isEmpty()) {
             throw new ValidationException("Email address cannot be empty.");
         }

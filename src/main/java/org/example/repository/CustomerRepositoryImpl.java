@@ -14,14 +14,18 @@ public class CustomerRepositoryImpl implements CustomerRepository {
 
     @Override
     public Customer save(Customer customer) {
-        String sql = "INSERT INTO customers (customer_id, password, email, credit) VALUES (?, ?, ?, ?)";
+        String sql = "INSERT INTO customers (password, email, credit) VALUES (?, ?, ?) RETURNING customer_id";
         try (Connection conn = DatabaseConnectionUtil.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setLong(1, customer.getCustomerId());
-            ps.setString(2, customer.getPassword());
-            ps.setString(3, customer.getEmail());
-            ps.setBigDecimal(4, customer.getCredit());
-            ps.executeUpdate();
+            ps.setString(1, customer.getPassword());
+            ps.setString(2, customer.getEmail());
+            ps.setBigDecimal(3, customer.getCredit());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    throw new SQLException("Database did not return a customer ID.");
+                }
+                customer.setCustomerId(rs.getLong("customer_id"));
+            }
             return customer;
         } catch (SQLException e) {
             throw new BusinessException("Database error saving customer: " + e.getMessage(), e);
