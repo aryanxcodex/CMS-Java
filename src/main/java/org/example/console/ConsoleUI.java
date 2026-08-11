@@ -1,12 +1,17 @@
 package org.example.console;
 
 import org.example.dto.CustomerInvoice;
+import org.example.dto.CustomerPurchase;
+import org.example.dto.MonthlySales;
+import org.example.dto.ProductRevenue;
+import org.example.dto.ProductSales;
 import org.example.exception.BusinessException;
 import org.example.model.Customer;
 import org.example.model.Order;
 import org.example.model.OrderDetail;
 import org.example.model.Product;
 import org.example.service.CustomerService;
+import org.example.service.AnalysisService;
 import org.example.service.OrderService;
 import org.example.service.ProductService;
 
@@ -23,15 +28,18 @@ public class ConsoleUI {
     private final CustomerService customerService;
     private final ProductService productService;
     private final OrderService orderService;
+    private final AnalysisService analysisService;
     private final Scanner scanner;
     private final DateTimeFormatter dateFormatter;
 
     public ConsoleUI(CustomerService customerService,
                      ProductService productService,
-                     OrderService orderService) {
+                     OrderService orderService,
+                     AnalysisService analysisService) {
         this.customerService = customerService;
         this.productService = productService;
         this.orderService = orderService;
+        this.analysisService = analysisService;
         this.scanner = new Scanner(System.in);
         this.dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     }
@@ -47,8 +55,9 @@ public class ConsoleUI {
             System.out.println("1. Customer Login");
             System.out.println("2. Register New Customer");
             System.out.println("3. Product Management (Admin/Catalog)");
-            System.out.println("4. Exit");
-            System.out.print("Enter choice (1-4): ");
+            System.out.println("4. Sales Analysis (Admin)");
+            System.out.println("5. Exit");
+            System.out.print("Enter choice (1-5): ");
 
             String choice = scanner.nextLine().trim();
             switch (choice) {
@@ -62,11 +71,14 @@ public class ConsoleUI {
                     handleProductManagementMenu();
                     break;
                 case "4":
+                    handleAnalysisMenu();
+                    break;
+                case "5":
                     running = false;
                     System.out.println("\nThank you for using Customer Order & Invoice Management System. Goodbye!");
                     break;
                 default:
-                    System.out.println("[ERROR] Invalid selection. Please enter a number from 1 to 4.");
+                    System.out.println("[ERROR] Invalid selection. Please enter a number from 1 to 5.");
             }
         }
     }
@@ -344,6 +356,170 @@ public class ConsoleUI {
             System.out.println("=============================================");
         } catch (BusinessException e) {
             System.out.println("[ERROR] " + e.getMessage());
+        }
+    }
+
+    private void handleAnalysisMenu() {
+        boolean back = false;
+        while (!back) {
+            System.out.println("\n--- SALES ANALYSIS ---");
+            System.out.println("1. Customer Purchase Analysis");
+            System.out.println("2. Product Sales Analysis");
+            System.out.println("3. Product Revenue Analysis");
+            System.out.println("4. Order Date Analysis");
+            System.out.println("5. Monthly Sales Analysis");
+            System.out.println("6. Back");
+            System.out.print("Enter choice (1-6): ");
+
+            String choice = scanner.nextLine().trim();
+            try {
+                switch (choice) {
+                    case "1":
+                        handleCustomerPurchaseAnalysis();
+                        break;
+                    case "2":
+                        displayProductSalesAnalysis();
+                        break;
+                    case "3":
+                        displayProductRevenueAnalysis();
+                        break;
+                    case "4":
+                        handleOrderDateAnalysis();
+                        break;
+                    case "5":
+                        displayMonthlySalesAnalysis();
+                        break;
+                    case "6":
+                        back = true;
+                        break;
+                    default:
+                        System.out.println("[ERROR] Invalid choice.");
+                }
+            } catch (BusinessException e) {
+                System.out.println("[ERROR] " + e.getMessage());
+            }
+        }
+    }
+
+    private void handleCustomerPurchaseAnalysis() {
+        System.out.print("Enter minimum purchase amount (leave blank for all customers): ");
+        String input = scanner.nextLine().trim();
+        List<CustomerPurchase> purchases;
+        String title;
+        if (input.isEmpty()) {
+            purchases = analysisService.getCustomerPurchases();
+            title = "CUSTOMER PURCHASE ANALYSIS";
+        } else {
+            BigDecimal amount = parseBigDecimal(input);
+            if (amount == null) {
+                System.out.println("[ERROR] Invalid purchase amount.");
+                return;
+            }
+            purchases = analysisService.getCustomerPurchasesGreaterThan(amount);
+            title = "CUSTOMERS WITH PURCHASES ABOVE ₹" + amount;
+        }
+
+        System.out.println("\n---------------------------------------------");
+        System.out.println(" " + title);
+        System.out.println("---------------------------------------------");
+        if (purchases.isEmpty()) {
+            System.out.println("No customers found.");
+            return;
+        }
+        System.out.printf("%-14s %-25s %-16s%n", "Customer ID", "Email", "Total Purchase");
+        System.out.println("---------------------------------------------");
+        for (CustomerPurchase purchase : purchases) {
+            System.out.printf("%-14d %-25s ₹%-15.2f%n", purchase.getCustomerId(),
+                    purchase.getCustomerEmail(), purchase.getTotalPurchase());
+        }
+    }
+
+    private void displayProductSalesAnalysis() {
+        List<ProductSales> sales = analysisService.getProductSales();
+        System.out.println("\n---------------------------------------------");
+        System.out.println(" PRODUCT SALES ANALYSIS");
+        System.out.println("---------------------------------------------");
+        if (sales.isEmpty()) {
+            System.out.println("No products found.");
+            return;
+        }
+        System.out.printf("%-20s %-12s%n", "Product No", "Units Sold");
+        System.out.println("---------------------------------------------");
+        for (ProductSales productSales : sales) {
+            System.out.printf("%-20s %-12d%n", productSales.getProductNo(), productSales.getUnitsSold());
+        }
+        Optional<ProductSales> bestSeller = analysisService.getBestSellingProduct();
+        if (bestSeller.isPresent()) {
+            System.out.println("Best Selling Product: " + bestSeller.get().getProductNo()
+                    + " (" + bestSeller.get().getUnitsSold() + " units)");
+        } else {
+            System.out.println("Best Selling Product: N/A (no products sold)");
+        }
+    }
+
+    private void displayProductRevenueAnalysis() {
+        List<ProductRevenue> revenues = analysisService.getProductRevenues();
+        System.out.println("\n---------------------------------------------");
+        System.out.println(" PRODUCT REVENUE ANALYSIS");
+        System.out.println("---------------------------------------------");
+        if (revenues.isEmpty()) {
+            System.out.println("No products found.");
+            return;
+        }
+        System.out.printf("%-20s %-16s%n", "Product No", "Revenue");
+        System.out.println("---------------------------------------------");
+        for (ProductRevenue revenue : revenues) {
+            System.out.printf("%-20s ₹%-15.2f%n", revenue.getProductNo(), revenue.getTotalRevenue());
+        }
+        Optional<ProductRevenue> highestRevenue = analysisService.getHighestRevenueProduct();
+        if (highestRevenue.isPresent()) {
+            System.out.printf("Highest Revenue Product: %s (₹%.2f)%n", highestRevenue.get().getProductNo(),
+                    highestRevenue.get().getTotalRevenue());
+        } else {
+            System.out.println("Highest Revenue Product: N/A (no revenue generated)");
+        }
+    }
+
+    private void handleOrderDateAnalysis() {
+        System.out.print("Enter From Date (YYYY-MM-DD): ");
+        LocalDate startDate = parseDate(scanner.nextLine());
+        System.out.print("Enter To Date (YYYY-MM-DD): ");
+        LocalDate endDate = parseDate(scanner.nextLine());
+        if (startDate == null || endDate == null) {
+            return;
+        }
+
+        List<OrderDetail> orders = analysisService.getOrdersInDateRange(startDate, endDate);
+        System.out.println("\n---------------------------------------------");
+        System.out.println(" ORDERS FROM " + startDate + " TO " + endDate);
+        System.out.println("---------------------------------------------");
+        if (orders.isEmpty()) {
+            System.out.println("No orders found.");
+            return;
+        }
+        System.out.printf("%-10s %-12s %-12s %-10s %-8s %-12s%n",
+                "Order No", "Date", "Customer", "Product", "Qty", "Amount");
+        System.out.println("---------------------------------------------");
+        for (OrderDetail order : orders) {
+            System.out.printf("%-10d %-12s %-12d %-10s %-8d ₹%-11.2f%n", order.getOrderNo(),
+                    order.getOrderDate(), order.getCustomerId(), order.getProductNo(), order.getQuantity(),
+                    order.getOrderAmount());
+        }
+    }
+
+    private void displayMonthlySalesAnalysis() {
+        List<MonthlySales> monthlySales = analysisService.getMonthlySales();
+        System.out.println("\n---------------------------------------------");
+        System.out.println(" MONTHLY SALES ANALYSIS");
+        System.out.println("---------------------------------------------");
+        if (monthlySales.isEmpty()) {
+            System.out.println("No orders found.");
+            return;
+        }
+        System.out.printf("%-15s %-16s%n", "Month", "Total Sales");
+        System.out.println("---------------------------------------------");
+        for (MonthlySales sale : monthlySales) {
+            System.out.printf("%-15s ₹%-15.2f%n", sale.getMonth(), sale.getTotalSales());
         }
     }
 
